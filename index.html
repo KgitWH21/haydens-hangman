@@ -1,0 +1,390 @@
+<style>
+  /* Scoped wrapper instead of styling the global 'body' */
+  .hangman-wrapper {
+    font-family: 'Georgia', serif;
+    color: #333;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 0;
+    width: 100%;
+  }
+  
+  .game-container {
+    background: #fff;
+    padding: 30px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    max-width: 500px;
+    width: 100%;
+    /* border-box prevents padding from blowing out the width on mobile */
+    box-sizing: border-box; 
+    text-align: center;
+  }
+  
+  h1 {
+    margin-top: 0;
+    letter-spacing: 2px;
+  }
+  
+  .word-progress {
+    /* clamp() allows font size to scale dynamically on small screens */
+    font-size: clamp(1.2rem, 5vw, 2rem); 
+    letter-spacing: 3px;
+    margin: 20px 0;
+    font-family: monospace;
+    word-break: break-all; /* Prevents long words from breaking the layout */
+  }
+  
+  .info-panel {
+    margin-bottom: 20px;
+    font-size: 1.1em;
+  }
+  
+  .controls {
+    display: none;
+    flex-wrap: wrap; /* Allows input and button to stack on tiny screens */
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  
+  input[type="text"] {
+    width: 40px;
+    font-size: 1.2em;
+    text-align: center;
+    padding: 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
+  
+  button {
+    padding: 8px 16px;
+    font-size: 1em;
+    cursor: pointer;
+    background-color: #555;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    transition: background 0.4s;
+  }
+  
+  button:hover {
+    background-color: #111;
+  }
+  
+  .message {
+    min-height: 24px;
+    font-style: italic;
+    color: #d9534f;
+    margin-bottom: 15px;
+  }
+  
+  .setup-screen { display: block; }
+  .play-screen { display: none; }
+  
+  .button-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  
+  .footer {
+    font-size: 0.75rem;
+    margin-top: 20px;
+    font-style: italic;
+  }
+  /* Target all text inputs and textareas */
+input[type="text"], 
+input[type="email"], 
+textarea {
+  background-color: #0a0a0f; /* Matches the dark HUD background */
+  color: #00f3ff;            /* The electric blue text so your guesses are visible */
+  border: 1px solid #333;    /* Subtle dark border so you can see the box */
+  padding: 10px 15px;
+  font-family: 'Rajdhani', sans-serif; /* Inherits the technical font */
+  font-size: 1.2rem;
+  letter-spacing: 0.1em;
+  /* THE FIXES */
+  padding: 14px 16px;       /* Increased top/bottom padding to give the font breathing room */
+  line-height: 1.5;         /* Forces a taller line height so tails of letters don't clip */
+  min-height: 55px;         /* Sets a hard minimum height for the box */
+  box-sizing: border-box;   /* Tells the browser to include padding IN the total height, not add it on top */
+  /* THE WIDTH FIX */
+  width: 100%;              /* Forces the box to expand and fill its container */
+  max-width: 400px;         /* Caps the width so it looks good on a desktop display */
+}
+
+/* Make it glow slightly when you click into it to type a guess */
+input[type="text"]:focus, 
+input[type="email"]:focus, 
+textarea:focus {
+  outline: none;
+  border-color: #00f3ff;
+  box-shadow: 0 0 8px rgba(0, 243, 255, 0.3);
+}
+
+/* Fix for mobile (iOS Safari sometimes adds its own weird inner shadows to inputs) */
+input {
+  -webkit-appearance: none;
+  border-radius: 0;
+}
+
+/* Style the Fullscreen Button to match the theme */
+.hud-btn {
+  background: transparent;
+  color: #00f3ff;
+  border: 1px solid #00f3ff;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  padding: 8px 12px;
+  cursor: pointer;
+  text-transform: uppercase;
+  margin-bottom: 15px;
+  transition: all 0.2s ease;
+}
+
+.hud-btn:hover {
+  background: rgba(0, 243, 255, 0.1);
+  box-shadow: 0 0 10px rgba(0, 243, 255, 0.4);
+}
+
+/* This targets the game container ONLY when it is in fullscreen mode */
+#game-container:fullscreen {
+  background-color: #0a0a0f; /* Keep the dark theme */
+  width: 100vw;
+  height: 100vh;
+  padding: 20px 15px;
+  overflow-y: auto; /* Allow scrolling inside fullscreen if needed */
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* Center the game in the middle of the big screen */
+}
+
+/* Safari specific fullscreen fix */
+#game-container:-webkit-full-screen {
+  background-color: #0a0a0f;
+  width: 100vw;
+  height: 100vh;
+  padding: 20px 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+</style>
+
+<div class="hangman-wrapper">
+  <div class="game-container">
+    <h1>Hayden's Hangman</h1>
+    
+    <div id="setupScreen" class="setup-screen">
+      <p>Welcome to Hangman!</p>
+      <p>Would you like to play with Help Mode?</p>
+      <small>(Type '!' during the game to reveal a letter for 3 guesses)</small>
+      <div class="button-container">
+        <button onclick="startGame(true)">Yes, Enable Help Mode</button>
+        <button onclick="startGame(false)">No Thanks</button>
+      </div>
+    </div>
+    
+    <div id="playScreen" class="play-screen">
+      <div class="info-panel">
+        <div>Guesses Remaining: <strong id="guessesUI">10</strong></div>
+        <div>Available letters: <span id="availableUI" style="font-family: monospace;"></span></div>
+      </div>
+      <div id="wordProgressUI" class="word-progress"></div>
+      <div id="messageUI" class="message"></div>
+    </div>
+    
+    <div class="controls" id="controls">
+      <input type="text" id="guessInput" maxlength="1" autocomplete="off" autofocus>
+      <button onclick="submitGuess()">Guess</button>
+    </div>
+
+    <button id="restartBtn" style="display: none;" onclick="location.reload()">Play Again</button>
+    <footer class="footer">Developed by HAC Studios &copy; 2026</footer>
+  </div>
+
+</div>
+
+<script>
+  const wordlist = [
+  "keith", "hayden", "digital", "novelist", "technologist", "scifi", 
+  "horror", "pacific", "island", "skulls", "pencil", "drawing", 
+  "sketches", "character", "driven", "narratives", "technology", "relationships", 
+  "humanity", "machines", "philosophical", "booker", "capybara", "portfolio", 
+  "audience", "creator", "resources", "notes", "hub", "novels", 
+  "drafting", "library", "anthology", "stories", "essays", "public", 
+  "journals", "poetry", "quotes", "literacy", "creative", "process", 
+  "craft", "fiction", "synthetic", "world", "studying", "hacker", 
+  "code", "data", "tools", "software", "fundamentals", "language", 
+  "learning", "nonfiction", "daily", "web", "development", "projects", 
+  "computer", "science", "datasets", "newsletter", "cereus", "limnic", 
+  "escape", "okinawa", "typography", "dystopia", "ravaged", "brothers", 
+  "battle", "combat", "experiments", "cult", "ancient", "monster", 
+  "survival", "editing", "support", "independent", "innovation", "donation", 
+  "testimonials", "video", "structure", "strengths", "weaknesses", "writer", 
+  "punctuate", "dialogue", "capitalize", "lowercase", "register", "education", 
+  "fantasy", "studios", "editorial", "fellowship", "experience", "confidence", 
+  "success", "career", "equipped", "passion", "mentorship", "legitimate", 
+  "desire", "teach", "guide", "motivated", "feedback", "growth", 
+  "thoughtful", "personalized", "advice", "literary", "editor", "extraordinary", 
+  "ethic", "serious", "publisher", "overwhelmed", "established", "expanding", 
+  "management", "discipline", "graphic", "design", "formatting", "marketing", 
+  "social", "media", "empower", "ownership", "royalties", "historical", 
+  "gates", "entrepreneur", "brazilian", "trailblazer", "recent", "press", 
+  "interview", "legend", "youtube", "moshi", "python", "algorithm", 
+  "programming", "javascript", "bachelors", "degree", "curriculum", "institute", 
+  "courseware", "introduction", "japanese", "intensely", "harry potter", 
+  "phoenix", "wright", "cybernetics", "robotics", "ghost", "subscribe", 
+  "artificial", "intelligence", "cyberspace", "automation", "interface", "server", 
+  "database", "frontend", "backend", "framework", "debugging", "function", 
+  "variable", "iteration", "recursion", "boolean", "syntax", "compiler", 
+  "manuscript", "synopsis", "protagonist", "antagonist", "chapter", "prologue", 
+  "epilogue", "thematic", "subtext", "climax", "resolution", "hardware", 
+  "terminal", "repository"
+  ];
+  let secretWord = "";
+  let lettersGuessed = [];
+  let guesses = 10;
+  let withHelp = false;
+  const vowels = ['a', 'e', 'i', 'o', 'u'];
+
+  function startGame(helpEnabled) {
+    withHelp = helpEnabled;
+    secretWord = wordlist[Math.floor(Math.random() * wordlist.length)];
+
+    document.getElementById("setupScreen").style.display = 'none';
+    document.getElementById('playScreen').style.display = 'block';
+    document.getElementById('controls').style.display = 'flex';
+
+    showMessage(`I am thinking of a word that is ${secretWord.length} letters long.`);
+    updateUI();
+
+    document.getElementById("guessInput").addEventListener("keypress", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submitGuess();
+      }
+    });
+  }
+
+  function getAvailableLetters() {
+    const alphabet = "abcdefghijklmnopqrstuvwxyz";
+    return alphabet.split('').filter(letter => !lettersGuessed.includes(letter)).join('');
+  }
+
+  function getWordProgress() {
+    return secretWord.split('').map(letter => lettersGuessed.includes(letter) ? letter : '*').join('');
+  }
+
+  function hasPlayerWon() {
+    return secretWord.split('').every(letter => lettersGuessed.includes(letter));
+  }
+
+  function showMessage(msg) {
+    document.getElementById('messageUI').innerText = msg;
+  }
+
+  function updateUI() {
+    document.getElementById('guessesUI').innerText = guesses;
+    document.getElementById('availableUI').innerText = getAvailableLetters();
+    document.getElementById('wordProgressUI').innerText = getWordProgress();
+    document.getElementById('guessInput').value = "";
+    document.getElementById('guessInput').focus();
+  }
+
+  function endGame(win) {
+    document.getElementById('controls').style.display = 'none';
+    document.getElementById('restartBtn').style.display = 'inline-block';
+    if (win) {
+      showMessage("You win! The correct word was: " + secretWord);
+      document.getElementById('messageUI').style.color = "#5cb85c";
+    } else {
+      showMessage("Sorry. The correct word was: " + secretWord);
+    }
+  }
+
+  function submitGuess() {
+    const guess = document.getElementById('guessInput').value.toLowerCase();
+    if (!guess) return;
+
+    if (withHelp && guess === "!") {
+      if (guesses > 3) {
+        guesses -= 3;
+        let missingLetters = secretWord.split('').filter(l => !lettersGuessed.includes(l));
+        if (missingLetters.length > 0) {
+          let revealed = missingLetters[0];
+          lettersGuessed.push(revealed);
+          showMessage(`Help used! Revealed: ${revealed}`);
+        }
+      } else {
+        showMessage("You do not have enough guesses for help.");
+      }
+    } else if (guess.length > 1 || !/^[a-z]$/.test(guess)) {
+      showMessage("Invalid guess. Please enter a single letter.");
+    } else if (lettersGuessed.includes(guess)) {
+      showMessage("You've already guessed that letter.");
+    } else {
+      lettersGuessed.push(guess);
+      if (secretWord.includes(guess)) {
+        showMessage("Good guess!");
+      } else {
+        if (vowels.includes(guess)) {
+          guesses -= 2;
+        } else {
+          guesses -= 1;
+        }
+        showMessage("Oops! That letter is not in my word.");
+      }
+    }
+
+    updateUI();
+
+    if (hasPlayerWon()) {
+      endGame(true);
+    } else if (guesses <= 0) {
+      endGame(false);
+    }
+  }
+  ocument.addEventListener('DOMContentLoaded', (event) => {
+  const gameContainer = document.getElementById('game-container');
+  const fullscreenBtn = document.getElementById('fullscreen-toggle');
+
+  fullscreenBtn.addEventListener('click', () => {
+    // Check if we are already in fullscreen
+    if (!document.fullscreenElement) {
+      // Enter Fullscreen
+      if (gameContainer.requestFullscreen) {
+        gameContainer.requestFullscreen();
+      } else if (gameContainer.webkitRequestFullscreen) { /* Safari */
+        gameContainer.webkitRequestFullscreen();
+      } else if (gameContainer.msRequestFullscreen) { /* IE11 */
+        gameContainer.msRequestFullscreen();
+      }
+      fullscreenBtn.innerText = "[×] Exit Fullscreen";
+    } else {
+      // Exit Fullscreen
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+      } else if (document.webkitExitFullscreen) { /* Safari */
+        document.webkitExitFullscreen();
+      } else if (document.msExitFullscreen) { /* IE11 */
+        document.msExitFullscreen();
+      }
+      fullscreenBtn.innerText = "[⛶] Fullscreen";
+    }
+  });
+
+  // Listen for the escape key or swipe-to-close to reset the button text
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) {
+      fullscreenBtn.innerText = "[⛶] Fullscreen";
+    }
+  });
+});
+</script>
